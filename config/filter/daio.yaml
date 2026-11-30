@@ -1,0 +1,83 @@
+data:
+  root: ../../data
+  manifest: ../dataset.yaml
+  split: test
+  imu_hz: 200.0
+  network_hz: 50.0
+  window_samples: 256
+  pressure:
+    atmosphere_pa: 101325.0
+    water_density_kg_m3: 1000.0
+    gravity_mps2: 9.80665
+model:
+  checkpoint: ../../models/daio/horizontal_rpm.pt
+  device: auto
+  batch_size: 128
+initialization:
+  startup_s: 8.0
+  position_std_m: 0.5
+  velocity_std_mps: 0.3
+  accel_bias_std_mps2: 0.2
+  yaw_std_rad: 0.13962634
+  yaw_rate_correction_std_radps: 0.05
+filter:
+  gravity_flu:
+  - 0.0
+  - 0.0
+  - -9.80665
+  accel_sample_covariance:
+  - - 0.01508053
+    - 0.000600384
+    - 0.0002773057
+  - - 0.000600384
+    - 0.01164699
+    - -0.0008962351
+  - - 0.0002773057
+    - -0.0008962351
+    - 0.01629901
+  accel_bias_rw_psd:
+  - - 0.001028425
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.00101447
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0005826577
+  yaw_rate_source_psd_rad2_per_s: 8.3e-07
+  yaw_rate_correction_rw_psd_rad2_per_s3: 3.34e-06
+  yaw_rate_source:
+    type: solved_yaw_backward_difference
+    backward_window_s: 0.05
+    median_filter_samples: 5
+    max_abs_rate_radps: 1.0
+  height_variance_m2: 5.110808e-05
+  depth_nis_gate_1d: 6.63
+  velocity_nis_gate_2d: 16.0
+  yaw_rate_nis_gate_1d: 6.63
+  network:
+    xy:
+      covariance_scale: 1.0
+      min_std: 0.005
+      max_std: 2.0
+      max_step_mps: 0.1
+    yaw_rate:
+      variance_scale: 1.0
+      min_std: 0.005
+      max_std: 2.0
+benchmark:
+  yaw_reanchor_std_rad: 0.035
+evaluation:
+  mode: benchmark_apriltag_init
+  reference_savgol_window: 101
+  reference_savgol_polyorder: 3
+  plot_dpi: 150
+debug:
+  max_imu_gap_s: 0.0125
+  save_event_trace: true
+  save_covariance: true
+  save_plots: true
+output:
+  root: ../../outputs/odometry
+  run_name: paper_test1_4_current_model_8s

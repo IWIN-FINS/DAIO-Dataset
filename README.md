@@ -1,8 +1,10 @@
 # DAIO Dataset
 
-Processed underwater ROV data, pretrained models, and code for network training and odometry evaluation.
+Sensor recordings, pretrained velocity models and odometry results for an underwater remotely operated vehicle (ROV). The repository includes 55 processed CSV segments from 54 recordings, sampled at 200 Hz.
 
-## 1. Download and Install
+## 1. Install
+
+Use Python 3.10. Run the following commands from a terminal.
 
 ```sh
 git clone https://github.com/IWIN-FINS/DAIO-Dataset.git
@@ -11,127 +13,86 @@ python -m pip install -r requirements.txt
 python verify_release.py
 ```
 
-Use Python 3.10 and a CUDA-enabled PyTorch environment for training. Use `--device cpu` for CPU evaluation or `--device cuda` for GPU evaluation. Run the commands below from the repository root.
+Run the remaining commands from the repository root. Use `--device cpu` for CPU evaluation or `--device cuda` with a CUDA-enabled PyTorch installation.
 
-## 2. Use the Dataset
+## 2. Read the data
 
-Load the processed CSV files from `new-dataset/processed/v1/` and `new-dataset/processed/v2/`. Follow the split in `new-dataset/processed/split.yaml`; `datasets.csv` provides a per-file index.
+| Split | Directory | Segments | Recordings |
+|---|---|---:|---|
+| Training | [data/train/](data/train/) | 49 | See the training rows in the index |
+| Validation | [data/val/](data/val/) | 2 | `026_demo`, `027_demo` |
+| Test | [data/test/](data/test/) | 4 | See the numbered trajectories below |
 
-| Split | Segments | Records |
-|---|---:|---|
-| Training | 49 | Listed under `train` |
-| Validation | 2 | V2 026, 027 |
-| Test (`demo`) | 4 | Test 1--4: V2 025, 028, 029, 030 |
-
-Use `sample_time_s` as the 200 Hz timeline. Read acceleration in m/s², angular velocity in rad/s, and attitude in radians. The `pressure` field is already depth in meters. RPM and throttle commands are signed values. Use AprilTag XY/yaw for offline labels and evaluation. Fit normalization statistics on the training split and use the validation split for checkpoint selection.
-
-## 3. Evaluate the Released Models
-
-Run network evaluation for a selected model and test trajectory:
-
-```sh
-python evaluate_network.py --model new/horizontal_rpm --test 1
-python evaluate_network.py --model new/full_imu_rpm --test 1
-python evaluate_network.py --model new/horizontal_command --test 1
-```
-
-Run odometry replay:
-
-```sh
-python replay.py --method daio --test 1
-python replay.py --method no_rpm --test 1
-python replay.py --method deepvl --test 1
-python replay.py --method airio --test 1
-```
-
-Repeat with `--test 2`, `--test 3`, and `--test 4`. Network outputs are written to `outputs/network/`; replay CSV files are written to `outputs/`. Use `--output PATH` to choose another destination.
-
-Select checkpoints as follows:
-
-| Task | Checkpoint |
+| Test | CSV |
 |---|---|
-| DAIO trained on the released V1/V2 data; default DAIO replay | `models/new/horizontal_rpm.pt` |
-| Six-axis IMU + RPM network | `models/new/full_imu_rpm.pt` |
-| Horizontal IMU + command network | `models/new/horizontal_command.pt` |
-| Paper DAIO replay; joint legacy + V1/V2 training | `models/combined/daio.pt` |
-| Paper no-RPM replay; joint legacy + V1/V2 training; default no-RPM replay | `models/combined/no_rpm.pt` |
-| DeepVL | `models/deepvl/ensemble.pt` |
-| AirIO / AirIMU | `models/airio/airio.pt`, `models/airio/airimu.pt` |
+| 1 | [025_demo__segment_001.csv](data/test/025_demo__segment_001.csv) |
+| 2 | [028_demo__segment_001.csv](data/test/028_demo__segment_001.csv) |
+| 3 | [029_demo__segment_001.csv](data/test/029_demo__segment_001.csv) |
+| 4 | [030_demo__segment_001.csv](data/test/030_demo__segment_001.csv) |
 
-To reproduce the paper's DAIO replay, select its checkpoint explicitly:
+Use [data/index.csv](data/index.csv) to select files by `split` or `test`. Resolve its `file` column relative to `data/`. Each row includes the source recording, sample count and SHA256. The loaders use [config/dataset.yaml](config/dataset.yaml) to locate this index. Source-row mappings and preprocessing records are in [data/metadata/](data/metadata/).
 
-```sh
-python replay.py --method daio --test 1 --checkpoint models/combined/daio.pt
-```
+Use `sample_time_s` for time, acceleration in m/s², angular velocity in rad/s and attitude in radians. The `pressure` column gives depth in meters. RPM and throttle commands are signed. Use AprilTag XY and yaw for offline labels and scoring. Fit normalization on the training split and select checkpoints on validation.
 
-Use `models/index.csv` for checkpoint identifiers and training-data provenance. For a no-RPM comparison trained only on the released data, train the no-RPM configuration below and pass its `best.pt` using `--checkpoint`.
+## 3. Train a velocity model
 
-## 4. Train on the Released Data
-
-Validate the dataset, then train the desired configuration:
+Validate the data, then train with one of the four configurations in [config/training/](config/training/).
 
 ```sh
-python ROV-IO-Ablation/experiments/new_v1v2/horizontal_rpm/train.py validate
-
-# DAIO: horizontal IMU + RPM + depth
-python ROV-IO-Ablation/experiments/new_v1v2/horizontal_rpm/train.py train --seed 42
-
-# No RPM: horizontal IMU + depth
-python ROV-IO-Ablation/experiments/new_v1v2/no_rpm/train.py train --seed 42
-
-# Input ablations
-python ROV-IO-Ablation/experiments/new_v1v2/full_imu_rpm/train.py train --seed 42
-python ROV-IO-Ablation/experiments/new_v1v2/horizontal_command/train.py train --seed 42
+python src/main_learning.py validate --config config/training/horizontal_rpm.yaml
+python src/main_learning.py train --config config/training/horizontal_rpm.yaml --seed 42
 ```
 
-Keep the supplied configuration for the default 80-epoch schedule: 40 Huber-only epochs followed by Huber plus uncertainty loss. The model uses 256 causal input points spanning approximately 7.68 s and predicts at 50 Hz. Training outputs are saved under each experiment's `runs/` directory.
+| Configuration | Network inputs |
+|---|---|
+| `horizontal_rpm.yaml` | Horizontal IMU, RPM and depth |
+| `full_imu_rpm.yaml` | Six-axis IMU, RPM and depth |
+| `horizontal_command.yaml` | Horizontal IMU, thruster commands and depth |
+| `no_rpm.yaml` | Horizontal IMU and depth |
 
-Resume or evaluate a run using the same experiment entry point:
+Each run writes its frozen configuration, checkpoints and validation metrics to `outputs/runs/<experiment>/<run>/`. To resume, substitute the directory printed by the training command for `RUN_DIRECTORY`.
 
 ```sh
-python ROV-IO-Ablation/experiments/new_v1v2/horizontal_rpm/train.py resume --run-dir PATH_TO_RUN
-python ROV-IO-Ablation/experiments/new_v1v2/horizontal_rpm/train.py evaluate --run-dir PATH_TO_RUN --split demo
-python replay.py --method daio --test 1 --checkpoint PATH_TO_RUN/best.pt
-python replay.py --method no_rpm --test 1 --checkpoint PATH_TO_NO_RPM_RUN/best.pt
+python src/main_learning.py resume --run-dir RUN_DIRECTORY
 ```
 
-Train the comparison methods with:
+For DeepVL training, run `python src/baselines/deepvl/train.py`. For AirIO, run `python src/baselines/train_airio.py` with the released AirIMU weights. To train AirIMU first, run `python src/baselines/airio_3d/prepare.py` followed by `python src/baselines/airio_3d/train.py airimu` and pass the resulting checkpoint to the AirIO trainer using `--airimu`.
+
+## 4. Evaluate and replay
+
+Evaluate the released network on Test 1. Change `--test` to select another trajectory. To evaluate your own weights, add `--checkpoint RUN_DIRECTORY/best.pt` and use the matching configuration.
 
 ```sh
-python new-dataset/deepvl/prepare.py
-python new-dataset/deepvl/train.py
-python new-dataset/airio_3d/prepare.py
-python new-dataset/airio_3d/train.py airimu
-python train_airio.py
+python src/main_learning.py evaluate --config config/training/horizontal_rpm.yaml --test 1 --device cpu
 ```
 
-`train_airio.py` uses the released AirIMU checkpoint by default. Pass `--airimu PATH_TO_AIRIMU_CHECKPOINT` to use your trained AirIMU model. Use `--help` on each command-line entry point to inspect its options.
+Run a filter on the same trajectory. Each method uses the first eight seconds for warm-up and begins scoring after a single alignment at eight seconds.
 
-## 5. Compare Results and Draw Figures
+```sh
+python src/main_filter.py --method daio --test 1 --device cpu
+python src/main_filter.py --method no_rpm --test 1 --device cpu
+python src/main_filter.py --method deepvl --test 1 --device cpu
+python src/main_filter.py --method airio --test 1 --device cpu
+```
 
-Use the supplied replay protocol: process each record from its start, warm up for 8 s, align coordinates once at the scoring start, and score the remaining trajectory. Replay CSV files include reference and predicted XY position, XY velocity, and yaw.
+The default DAIO weights were trained on the public training split. To reproduce the paper's DAIO trajectory, use its jointly trained checkpoint. The default no-RPM weights also come from joint training. To compare both models using only the public training split, train `no_rpm.yaml` and pass its checkpoint to the no-RPM replay. See [models/index.csv](models/index.csv) for each checkpoint's training scope and hashes.
 
-Use `results/odometry/test1_odometry.csv` through `test4_odometry.csv` and `odometry_metrics_updated.csv` for the archived paper comparison. Regenerate its figures with:
+```sh
+python src/main_filter.py --method daio --test 1 --device cpu --checkpoint models/paper/daio.pt --output outputs/paper_daio_test1.csv
+```
+
+Network predictions are saved under `outputs/network/`. Filter replays write reference and estimated XY position, XY velocity and yaw to `outputs/<method>_test<number>.csv`. Use `--output` to keep separate files when comparing checkpoints.
+
+## 5. Plot the paper results
+
+Recreate the figures for Tests 1–4 from the archived trajectories in [results/odometry/](results/odometry/).
 
 ```sh
 python results/odometry/plot_odometry.py
 ```
 
-Edit the script's `USER CONFIGURATION` section to select tests, display ranges, and figure sizes. Figures are saved to `outputs/odometry_figures/`.
+Read the figures in `outputs/odometry_figures/`. The archived per-test metrics are in [odometry_metrics_updated.csv](results/odometry/odometry_metrics_updated.csv).
 
-## Repository Layout
+## Licenses
 
-| Path | Use |
-|---|---|
-| `new-dataset/processed/` | Dataset, split, and preprocessing metadata |
-| `ROV-IO-Ablation/experiments/new_v1v2/` | Current training entry points |
-| `ROV-IO-Ablation/src/rovio_ablation/` | Models, features, losses, and training engine |
-| `ROV-ESKF-Odometry/src/rov_eskf/` | ESKF and replay implementation |
-| `models/` | Released checkpoints and index |
-| `new-dataset/airio_3d*/`, `new-dataset/deepvl/`, `new-dataset/baselines/` | Comparison methods |
-| `results/odometry/` | Paper results and plotting script |
-| `SHA256SUMS`, `verify_release.py` | Release integrity verification |
-
-## Licensing
-
-Read `LICENSE`, `LICENSE_STATUS.md`, and `THIRD_PARTY.md` before reuse or redistribution. Retain the license notices supplied with third-party components.
+See [LICENSE](LICENSE), [asset reuse terms](LICENSE_STATUS.md) and [third-party notices](THIRD_PARTY.md).

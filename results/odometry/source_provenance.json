@@ -1,15 +1,15 @@
 {
   "models": {
     "DAIO": {
-      "implementation": "combined old+new training, horizontal IMU + RPM + depth, 11-state ESKF",
+      "implementation": "joint paper training, horizontal IMU + RPM + depth, 11-state ESKF",
       "status": "trained_and_evaluated",
       "diagnostic_only": false,
-      "checkpoint": "models/combined/daio.pt",
+      "checkpoint": "models/paper/daio.pt",
       "checkpoint_sha256": "8071d949babccad62df5cd970d6900af2a159a01ed5d5caf9ad79a255fa4aa81",
       "source_checkpoint_sha256": "9d81a26107aec536ebe520f03213b6660f4d93e7561bbfc5127f05c150263493"
     },
     "DEEPVL": {
-      "implementation": "DeepVL Planar ROV, train/val calibrated no-vision backend; new V1/V2 training",
+      "implementation": "DeepVL Planar ROV, train/val calibrated no-vision backend; DAIO Dataset training",
       "status": "evaluated",
       "diagnostic_only": false,
       "checkpoint": "models/deepvl/ensemble.pt",
@@ -25,10 +25,10 @@
       "source_checkpoint_sha256": "0e84e89f57ff316cb47b7806239768acb87920f6c5be7da186754c8ebae56222"
     },
     "DAIO_withoutRPM": {
-      "implementation": "combined old+new training, horizontal IMU + depth, 11-state ESKF; no RPM branch or RPM-dependent online gating",
+      "implementation": "joint paper training, horizontal IMU + depth, 11-state ESKF; no RPM branch or RPM-dependent online gating",
       "status": "trained_and_evaluated",
       "diagnostic_only": false,
-      "checkpoint": "models/combined/no_rpm.pt",
+      "checkpoint": "models/paper/no_rpm.pt",
       "checkpoint_sha256": "ce2b07a3becf6a5071ac016e58c35936dec6a476d7113aaedaf43901ba2ef103",
       "source_checkpoint_sha256": "5b2a5ef6e60b856ceb1fcc56d21d15965a0aef4beb41f54672f7b9c679b1472b"
     }
