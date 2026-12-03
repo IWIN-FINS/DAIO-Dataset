@@ -1,10 +1,5 @@
-# License Information
+# License & Asset Reuse Information
 
-Read the root LICENSE for the repository software license. Retain its copyright
-and license notice when redistributing covered software.
-
-Consult THIRD_PARTY.md and each bundled component's LICENSE for third-party terms.
-These notices remain applicable to their respective components.
-
-Confirm the applicable dataset and trained-weight reuse terms with the rights
-holder before redistributing those assets.
+- **Software:** Source code in this repository is distributed under the root [MIT License](LICENSE). Retain the copyright and license notice when redistributing covered software.
+- **Third-Party Baselines:** Bundled third-party components (`AirIO`, `AirIMU`, `DeepVL`, `ReAqROVIO`) remain subject to their respective licenses listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+- **Dataset & Pretrained Checkpoints:** Sensor recordings, archived odometry trajectories, and pretrained model weights are released for academic research and reproducibility. Please cite the associated paper when using these assets in published work.
